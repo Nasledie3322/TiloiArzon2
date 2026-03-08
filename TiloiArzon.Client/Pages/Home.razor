@@ -1,0 +1,32 @@
+@page "/"
+
+<PageTitle>TiloiArzon</PageTitle>
+
+<section class="hero">
+    <div class="hero-panel reveal-up">
+        <p class="eyebrow">TiloiArzon Marketplace</p>
+        <h1>Управляй товарами красиво и быстро</h1>
+        <p class="lead">
+            Отдельный Blazor WebAssembly фронтенд для вашего backend.
+            Чистый интерфейс, мобильная адаптация и готовая страница категорий.
+        </p>
+        <div class="hero-actions">
+            <NavLink class="cta cta-primary" href="categories">Открыть категории</NavLink>
+            <a class="cta cta-ghost" href="http://localhost:5037/swagger" target="_blank" rel="noreferrer">Swagger API</a>
+        </div>
+    </div>
+    <div class="hero-grid reveal-up-delayed">
+        <article class="feature-card">
+            <h3>Отдельная папка</h3>
+            <p>Фронтенд находится в `TiloiArzon.Client` и не ломает структуру backend.</p>
+        </article>
+        <article class="feature-card">
+            <h3>API подключено</h3>
+            <p>Категории читаются и создаются через ваш `WebApi`.</p>
+        </article>
+        <article class="feature-card">
+            <h3>Готово к росту</h3>
+            <p>Можно добавлять товары, корзину и авторизацию поверх текущего дизайна.</p>
+        </article>
+    </div>
+</section>

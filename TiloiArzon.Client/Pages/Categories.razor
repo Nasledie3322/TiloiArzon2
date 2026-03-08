@@ -1,0 +1,229 @@
+@page "/categories"
+@inject CategoriesApiClient CategoriesApi
+
+<PageTitle>Категории</PageTitle>
+
+<section class="section-head reveal-up">
+    <div>
+        <p class="eyebrow">Управление</p>
+        <h2>Категории</h2>
+    </div>
+    <div class="toolbar">
+        <span class="status-pill @(apiOnline ? "ok" : "bad")">
+            @(apiOnline ? "API подключен" : "API недоступен")
+        </span>
+        <button class="cta cta-ghost" @onclick="RefreshAllAsync" disabled="@isLoading">
+            @(isLoading ? "Обновляется..." : "Обновить")
+        </button>
+    </div>
+</section>
+
+<section class="panel reveal-up-delayed">
+    <h3>Добавить категорию</h3>
+    <div class="form-line">
+        <input class="form-input" @bind="newCategoryName" placeholder="Например: Напитки" />
+        <button class="cta cta-primary" @onclick="CreateCategoryAsync" disabled="@isSubmitting || !apiOnline">
+            @(isSubmitting ? "Создается..." : "Добавить")
+        </button>
+    </div>
+    @if (!string.IsNullOrWhiteSpace(formMessage))
+    {
+        <p class="hint">@formMessage</p>
+    }
+</section>
+
+<section class="cards-grid">
+    @if (isLoading)
+    {
+        <article class="feature-card"><p>Загрузка категорий...</p></article>
+    }
+    else if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <article class="feature-card danger"><p>@errorMessage</p></article>
+    }
+    else if (categories.Count == 0)
+    {
+        <article class="feature-card"><p>Категории пока пустые.</p></article>
+    }
+    else
+    {
+        @foreach (var category in categories)
+        {
+            <article class="feature-card">
+                <p class="eyebrow">ID: @category.Id</p>
+                @if (editingId == category.Id)
+                {
+                    <input class="form-input" @bind="editName" />
+                    <div class="card-actions">
+                        <button class="cta cta-primary" @onclick="() => SaveEditAsync(category.Id)" disabled="@(!apiOnline)">Сохранить</button>
+                        <button class="cta cta-ghost" @onclick="CancelEdit">Отмена</button>
+                    </div>
+                }
+                else
+                {
+                    <h3>@category.Name</h3>
+                    <div class="card-actions">
+                        <button class="cta cta-ghost" @onclick="() => StartEdit(category)">Редактировать</button>
+                        <button class="cta cta-danger" @onclick="() => DeleteCategoryAsync(category.Id)" disabled="@(!apiOnline)">Удалить</button>
+                    </div>
+                }
+            </article>
+        }
+    }
+</section>
+
+@code {
+    private readonly List<CategoryViewModel> categories = [];
+    private string newCategoryName = string.Empty;
+    private string? errorMessage;
+    private string? formMessage;
+    private bool isLoading;
+    private bool isSubmitting;
+    private bool apiOnline;
+    private int? editingId;
+    private string editName = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAllAsync();
+    }
+
+    private async Task RefreshAllAsync()
+    {
+        await CheckApiAsync();
+        if (apiOnline)
+        {
+            await LoadCategoriesAsync();
+        }
+        else
+        {
+            errorMessage = "Backend не отвечает. Запусти WebApi на http://localhost:5037.";
+            isLoading = false;
+        }
+    }
+
+    private async Task CheckApiAsync()
+    {
+        apiOnline = await CategoriesApi.IsApiAvailableAsync();
+    }
+
+    private async Task LoadCategoriesAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            var data = await CategoriesApi.GetCategoriesAsync();
+            categories.Clear();
+            categories.AddRange(data.OrderBy(x => x.Name));
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Не удалось получить категории: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task CreateCategoryAsync()
+    {
+        var trimmed = newCategoryName.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            formMessage = "Введите название категории.";
+            return;
+        }
+
+        isSubmitting = true;
+        formMessage = null;
+
+        try
+        {
+            var created = await CategoriesApi.CreateCategoryAsync(trimmed);
+            if (created is not null)
+            {
+                categories.Add(created);
+                SortCategories();
+            }
+
+            newCategoryName = string.Empty;
+            formMessage = "Категория успешно добавлена.";
+        }
+        catch (Exception ex)
+        {
+            formMessage = $"Ошибка создания: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private void StartEdit(CategoryViewModel category)
+    {
+        editingId = category.Id;
+        editName = category.Name;
+        formMessage = null;
+    }
+
+    private void CancelEdit()
+    {
+        editingId = null;
+        editName = string.Empty;
+    }
+
+    private async Task SaveEditAsync(int id)
+    {
+        var trimmed = editName.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            formMessage = "Название категории не может быть пустым.";
+            return;
+        }
+
+        try
+        {
+            await CategoriesApi.UpdateCategoryAsync(id, trimmed);
+
+            var current = categories.FirstOrDefault(x => x.Id == id);
+            if (current is not null)
+            {
+                current.Name = trimmed;
+                SortCategories();
+            }
+
+            formMessage = "Категория обновлена.";
+            CancelEdit();
+        }
+        catch (Exception ex)
+        {
+            formMessage = $"Ошибка обновления: {ex.Message}";
+        }
+    }
+
+    private async Task DeleteCategoryAsync(int id)
+    {
+        try
+        {
+            await CategoriesApi.DeleteCategoryAsync(id);
+            categories.RemoveAll(x => x.Id == id);
+            formMessage = "Категория удалена.";
+            if (editingId == id)
+            {
+                CancelEdit();
+            }
+        }
+        catch (Exception ex)
+        {
+            formMessage = $"Ошибка удаления: {ex.Message}";
+        }
+    }
+
+    private void SortCategories()
+    {
+        categories.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+    }
+}
